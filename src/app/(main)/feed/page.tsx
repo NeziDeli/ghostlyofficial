@@ -9,6 +9,8 @@ import CreateStoryModal from "@/components/CreateStoryModal";
 import StoryViewer from "@/components/StoryViewer";
 import { User } from "@/lib/types";
 
+import { LANDMARKS } from "@/lib/places";
+
 export default function FeedPage() {
     const { nearbyUsers, currentUser, connections, sendRequest, events, stories } = useStore();
     const [search, setSearch] = useState("");
@@ -18,15 +20,25 @@ export default function FeedPage() {
     // Group stories by user
     const usersWithStories = nearbyUsers.filter(user => stories.some(s => s.userId === user.id));
 
-    // Filter users (Friends Only)
-    // Unified Search & Filter Logic
+    const term = search.toLowerCase().trim();
+
+    // Places / Landmarks matching search (e.g. Plaza Las Americas)
+    const filteredPlaces = term ? LANDMARKS.filter(p =>
+        p.name.toLowerCase().includes(term) || p.type.toLowerCase().includes(term)
+    ) : [];
+
+    // Events matching search
+    const filteredEvents = term ? events.filter(e =>
+        e.title.toLowerCase().includes(term) ||
+        e.description.toLowerCase().includes(term) ||
+        e.type.toLowerCase().includes(term)
+    ) : [];
+
+    // Filter users (Friends Only or Global Search)
     const filteredUsers = nearbyUsers.filter(user => {
-        // 1. Always exclude self
         if (user.id === currentUser?.id) return false;
 
-        // 2. If searching, search EVERYTHING (Global/Nearby) to find new friends
-        if (search.trim()) {
-            const term = search.toLowerCase();
+        if (term) {
             return (
                 user.name.toLowerCase().includes(term) ||
                 (user.username && user.username.toLowerCase().includes(term)) ||
@@ -34,7 +46,6 @@ export default function FeedPage() {
             );
         }
 
-        // 3. If NOT searching, show only Friends (My Spirits)
         return !!connections[user.id];
     });
 
@@ -97,11 +108,70 @@ export default function FeedPage() {
                 </div>
             </header>
 
+            {/* Search Results for Places & Events */}
+            {term && (filteredPlaces.length > 0 || filteredEvents.length > 0) && (
+                <div className="mb-6 animate-fade-in-up">
+                    <h2 className="text-xs uppercase font-bold text-white/40 tracking-wider mb-3 ml-1">Places & Events</h2>
+                    <div className="flex flex-col gap-3">
+                        {/* Matching Landmarks (e.g. Plaza Las Americas) */}
+                        {filteredPlaces.map((place) => (
+                            <div key={place.name} className="glass-panel p-4 flex items-center justify-between gap-4 bg-[#121218]/90 border border-purple-500/30 rounded-2xl shadow-lg hover:border-purple-500/60 transition-all">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-12 h-12 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-2xl shrink-0">
+                                        {place.type === 'shopping' ? '🛍️' : place.type === 'nature' ? '🏔️' : place.type === 'historical' ? '🏛️' : '📍'}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h3 className="font-bold text-sm text-white truncate">{place.name}</h3>
+                                        <span className="text-[10px] text-purple-300 font-semibold uppercase tracking-wider block mt-0.5">
+                                            {place.type} • Place
+                                        </span>
+                                    </div>
+                                </div>
+                                <Link
+                                    href={`/map?lat=${place.lat}&lng=${place.lng}`}
+                                    className="px-4 py-2 bg-[var(--ghost-primary)] hover:bg-purple-500 text-white rounded-full text-xs font-bold shrink-0 transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-1.5"
+                                >
+                                    <MapPin size={14} /> Fly to Map
+                                </Link>
+                            </div>
+                        ))}
+
+                        {/* Matching Events */}
+                        {filteredEvents.map((event) => (
+                            <div key={event.id} className="glass-panel p-4 flex items-center justify-between gap-4 bg-[#121218]/90 border border-amber-500/30 rounded-2xl shadow-lg hover:border-amber-500/60 transition-all">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    {event.imageUrl ? (
+                                        <img src={event.imageUrl} alt={event.title} className="w-12 h-12 rounded-xl object-cover border border-amber-400/40 shrink-0" />
+                                    ) : (
+                                        <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl shrink-0">
+                                            ☕
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <h3 className="font-bold text-sm text-white truncate">{event.title}</h3>
+                                        <p className="text-xs text-white/50 truncate">{event.description}</p>
+                                    </div>
+                                </div>
+                                <Link
+                                    href={`/map?lat=${event.location.lat}&lng=${event.location.lng}`}
+                                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-full text-xs font-bold shrink-0 transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-1.5"
+                                >
+                                    <MapPin size={14} /> Fly to Map
+                                </Link>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Users List Header */}
+            {term && <h2 className="text-xs uppercase font-bold text-white/40 tracking-wider mb-3 ml-1">Spirits</h2>}
+
             {/* Users List */}
             <div className="flex flex-col gap-4">
-                {filteredUsers.length === 0 ? (
+                {filteredUsers.length === 0 && filteredPlaces.length === 0 && filteredEvents.length === 0 ? (
                     <div className="text-center py-10 text-[var(--ghost-text-muted)] animate-pulse">
-                        No spirits found globally matching "{search}"
+                        No spirits or places found matching "{search}"
                     </div>
                 ) : (
                     filteredUsers.map((user, index) => {

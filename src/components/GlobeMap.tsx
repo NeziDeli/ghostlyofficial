@@ -4,18 +4,15 @@ import "@/components/WebGPUPolyfill";
 import { useEffect, useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useStore } from "@/lib/store";
-import { useRouter } from "next/navigation";
-import { Plus, Map as MapIcon, Users, MessageSquare, User, Menu, Bell, Camera } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus, Map as MapIcon, Users, MessageSquare, User, Menu, Bell, Search, MapPin, X } from "lucide-react";
 import CreateEventModal from "./CreateEventModal";
 import EventDetailsModal from "./EventDetailsModal";
 import NotificationCenter from "./NotificationCenter";
-import ARView from "./ARView";
 import { Event } from "@/lib/types";
 import { MAJOR_CITIES } from "@/lib/cities";
 import { LANDMARKS } from "@/lib/places";
 import * as THREE from 'three';
-
-
 
 // Import react-globe.gl dynamically to avoid SSR issues
 const Globe = dynamic(() => import("react-globe.gl"), { ssr: false });
@@ -23,14 +20,19 @@ const Globe = dynamic(() => import("react-globe.gl"), { ssr: false });
 export default function GlobeMap() {
     const { currentUser, nearbyUsers, events, createEvent, joinEvent, leaveEvent, connections, requestGeoLocation, messages } = useStore();
     const router = useRouter();
+    const searchParams = useSearchParams();
     const globeEl = useRef<any>(null);
 
     const [showModal, setShowModal] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
-    const [showAR, setShowAR] = useState(false);
     const [newLocation, setNewLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [draftEventType, setDraftEventType] = useState<string>('chill');
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+
+    // Map Search state
+    const [mapSearch, setMapSearch] = useState("");
+    const [searchResults, setSearchResults] = useState<any[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
 
     // Calculate Sun Position & Lighting
     useEffect(() => {
@@ -167,6 +169,106 @@ export default function GlobeMap() {
 
         return () => clearInterval(interval);
     }, [currentUser]);
+
+    // Handle URL search params (e.g. flying to map from feed search result)
+    useEffect(() => {
+        const latParam = searchParams?.get('lat');
+        const lngParam = searchParams?.get('lng');
+        if (latParam && lngParam && globeEl.current) {
+            const lat = parseFloat(latParam);
+            const lng = parseFloat(lngParam);
+            setTimeout(() => {
+                globeEl.current.pointOfView({ lat, lng, altitude: 0.05 }, 1500);
+            }, 600);
+        }
+    }, [searchParams]);
+
+    // Handle Map Place Search
+    const handleSearchPlaces = async (query: string) => {
+        setMapSearch(query);
+        if (!query.trim()) {
+            setSearchResults([]);
+            return;
+        }
+
+        const term = query.toLowerCase().trim();
+
+        // 1. Local landmarks (e.g. Plaza Las Americas, El Morro)
+        const localLandmarks = LANDMARKS.filter(p => p.name.toLowerCase().includes(term)).map(p => ({
+            name: p.name,
+            lat: p.lat,
+            lng: p.lng,
+            type: p.type,
+            source: 'landmark'
+        }));
+
+        // 2. Cities
+        const localCities = MAJOR_CITIES.filter(c => c.name.toLowerCase().includes(term)).map(c => ({
+            name: `${c.name}, ${c.country}`,
+            lat: c.lat,
+            lng: c.lng,
+            type: 'city',
+            source: 'city'
+        }));
+
+        // 3. Active Events
+        const localEvents = events.filter(e => e.title.toLowerCase().includes(term) || (e.description && e.description.toLowerCase().includes(term))).map(e => ({
+            name: `📍 Event: ${e.title}`,
+            lat: e.location.lat,
+            lng: e.location.lng,
+            type: e.type,
+            source: 'event',
+            eventData: e
+        }));
+
+        const combinedLocal = [...localEvents, ...localLandmarks, ...localCities];
+        setSearchResults(combinedLocal);
+
+        // 4. Live Geocoding via Nominatim
+        if (query.trim().length >= 3) {
+            setIsSearching(true);
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5`);
+                const data = await res.json();
+                if (data && Array.isArray(data)) {
+                    const geoResults = data.map((item: any) => ({
+                        name: item.display_name.split(',').slice(0, 3).join(','),
+                        lat: parseFloat(item.lat),
+                        lng: parseFloat(item.lon),
+                        type: 'geo',
+                        source: 'online'
+                    }));
+                    setSearchResults([...combinedLocal, ...geoResults]);
+                }
+            } catch (e) {
+                console.error("Geocoding failed", e);
+            } finally {
+                setIsSearching(false);
+            }
+        }
+    };
+
+    const handleSelectSearchResult = (result: any) => {
+        const { lat, lng } = result;
+
+        if (globeEl.current) {
+            globeEl.current.pointOfView({
+                lat,
+                lng,
+                altitude: 0.05
+            }, 1500);
+        }
+
+        if (result.source === 'event') {
+            setSelectedEvent(result.eventData);
+        } else {
+            setNewLocation({ lat, lng });
+            setShowModal(true);
+        }
+
+        setMapSearch("");
+        setSearchResults([]);
+    };
 
     const [screenCoords, setScreenCoords] = useState<{ x: number, y: number } | null>(null);
 
@@ -683,6 +785,56 @@ export default function GlobeMap() {
                     return el;
                 }}
             />
+
+            {/* Map Search Bar */}
+            <div className="absolute top-20 md:top-6 left-1/2 -translate-x-1/2 z-[4500] w-[90%] max-w-sm pointer-events-auto">
+                <div className="relative">
+                    <div className="glass-panel flex items-center gap-2 px-4 py-2.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/20 shadow-2xl">
+                        <Search size={16} className="text-purple-400 shrink-0" />
+                        <input
+                            type="text"
+                            value={mapSearch}
+                            onChange={(e) => handleSearchPlaces(e.target.value)}
+                            placeholder="Search places (e.g. Plaza Las Américas)..."
+                            className="w-full bg-transparent border-none text-xs font-semibold text-white placeholder:text-white/40 focus:outline-none"
+                        />
+                        {mapSearch && (
+                            <button
+                                onClick={() => {
+                                    setMapSearch("");
+                                    setSearchResults([]);
+                                }}
+                                className="p-1 text-white/50 hover:text-white"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Search Results Dropdown */}
+                    {searchResults.length > 0 && (
+                        <div className="absolute top-full mt-2 left-0 right-0 bg-[#0a0a0c]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-2 shadow-2xl max-h-60 overflow-y-auto z-[5000] space-y-1">
+                            {searchResults.map((res, idx) => (
+                                <button
+                                    key={`${res.name}-${idx}`}
+                                    onClick={() => handleSelectSearchResult(res)}
+                                    className="w-full text-left p-2.5 rounded-xl hover:bg-white/10 flex items-center justify-between transition-colors group"
+                                >
+                                    <div className="flex items-center gap-2.5 truncate">
+                                        <div className="p-1.5 rounded-lg bg-purple-500/20 text-purple-300 text-xs shrink-0">
+                                            {res.source === 'event' ? '☕' : res.source === 'landmark' ? '🛍️' : '📍'}
+                                        </div>
+                                        <span className="text-xs font-bold text-white truncate">{res.name}</span>
+                                    </div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold tracking-wider shrink-0 ml-2 group-hover:text-purple-300">
+                                        Fly To 📍
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
 
             {/* Floating Navigation Dock */}
             <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[5000] flex items-center gap-2 p-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 shadow-2xl animate-fade-in-down">

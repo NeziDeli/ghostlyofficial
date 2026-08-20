@@ -9,11 +9,13 @@ interface Store extends AppState {
     joinEvent: (eventId: string) => void;
     leaveEvent: (eventId: string) => void;
     approveRequest: (eventId: string, userId: string) => void;
+    declineRequest: (eventId: string, userId: string) => void;
     blockUser: (userId: string) => void;
     unblockUser: (userId: string) => void;
     reportUser: (userId: string, reason: string) => void;
     initializeRealtime: () => Promise<void>;
     updateLocation: (lat: number, lng: number) => Promise<void>;
+    requestGeoLocation: () => Promise<{ lat: number; lng: number } | null>;
     cleanSession: () => void;
     _hasInitializedRealtime?: boolean;
 }
@@ -210,6 +212,13 @@ export const useStore = create<Store>((set) => ({
         } : e)
     })),
 
+    declineRequest: (eventId, userId) => set((state) => ({
+        events: state.events.map(e => e.id === eventId ? {
+            ...e,
+            pendingRequests: e.pendingRequests.filter(id => id !== userId)
+        } : e)
+    })),
+
     addStory: (storyData) => set((state) => {
         if (!state.currentUser) return state;
 
@@ -291,12 +300,6 @@ export const useStore = create<Store>((set) => ({
                     username: u.username,
                     bio: u.bio,
                     avatar: u.avatar_url,
-                    // Parse PostGIS point if possible, or fallback to mock loc for demo if null
-                    // For MVP: We assume location is stored as simple JSON or we parse it.
-                    // Since our schema used GEOGRAPHY(POINT), we need to select st_x/st_y or similar.
-                    // To keep it simple for this MVP step: we will just use random offsets if null
-                    avatar: u.avatar_url,
-                    // Use the aliased columns
                     location: { lat: u.lat || (40.7128 + Math.random() * 0.01), lng: u.lng || (-74.0060 + Math.random() * 0.01) },
                     status: u.status,
                     city: u.city,
@@ -359,8 +362,6 @@ export const useStore = create<Store>((set) => ({
                 events: events.map(e => ({
                     id: e.id,
                     hostId: e.host_id,
-                    title: e.title,
-                    description: e.description,
                     title: e.title,
                     description: e.description,
                     type: e.type as any,
@@ -438,5 +439,28 @@ export const useStore = create<Store>((set) => ({
             location: `POINT(${lng} ${lat})`,
             location_updated_at: new Date().toISOString()
         }).eq('id', user.id);
+    },
+
+    requestGeoLocation: async () => {
+        if (typeof window === 'undefined' || !navigator.geolocation) {
+            console.warn("Geolocation is not supported by this browser.");
+            return null;
+        }
+
+        return new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    await useStore.getState().updateLocation(lat, lng);
+                    resolve({ lat, lng });
+                },
+                (error) => {
+                    console.warn("Geolocation request error:", error.message);
+                    resolve(null);
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        });
     }
 }));

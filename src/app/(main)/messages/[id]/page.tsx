@@ -3,7 +3,8 @@
 import { useStore } from "@/lib/store";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, Send, Ghost, MoreVertical, ShieldAlert, Ban } from "lucide-react";
+import { ArrowLeft, Send, Ghost, MoreVertical, ShieldAlert, Ban, Mic } from "lucide-react";
+import AudioRecorder from "@/components/AudioRecorder";
 
 export default function ChatPage() {
     const { id } = useParams() as { id: string };
@@ -11,6 +12,7 @@ export default function ChatPage() {
     const router = useRouter();
     const [input, setInput] = useState("");
     const [showMenu, setShowMenu] = useState(false);
+    const [showAudioRecorder, setShowAudioRecorder] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
 
     const user = nearbyUsers.find(u => u.id === id);
@@ -248,7 +250,13 @@ export default function ChatPage() {
                                     </span>
                                 )}
                                 {isSummon && <div className="text-3xl mb-2 text-center drop-shadow-md">👻🔔</div>}
-                                <p className={`leading-relaxed ${isSummon ? 'font-black text-center uppercase tracking-widest text-lg' : ''}`}>{msg.content}</p>
+                                {msg.type === 'audio' ? (
+                                    <div className="py-1">
+                                        <audio controls src={msg.content} className="max-w-[220px] rounded-lg border border-white/10" />
+                                    </div>
+                                ) : (
+                                    <p className={`leading-relaxed ${isSummon ? 'font-black text-center uppercase tracking-widest text-lg' : ''}`}>{msg.content}</p>
+                                )}
                                 <span className={`text-[9px] mt-1.5 block text-right font-medium opacity-60`}>
                                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>
@@ -260,53 +268,72 @@ export default function ChatPage() {
 
             {/* Input - Floating Capsule Style */}
             <div className="p-4 bg-transparent shrink-0 relative z-20">
-                <form
-                    onSubmit={handleSend}
-                    className="glass-panel rounded-full p-1.5 flex items-center gap-2 shadow-2xl border border-white/10 bg-[#1a1a1f]/80 backdrop-blur-xl"
-                >
-                    {isBlocked ? (
-                        <div className="w-full p-3 bg-red-900/10 rounded-full text-center flex items-center justify-center gap-2">
-                            <Ban size={14} className="text-red-400" />
-                            <p className="text-red-400 font-bold text-xs">Blocked</p>
-                            <button
-                                type="button"
-                                onClick={() => unblockUser(id)}
-                                className="text-xs underline text-white/50 hover:text-white ml-2"
-                            >
-                                Unblock
-                            </button>
-                        </div>
-                    ) : (
-                        <>
-                            {isSoulbound && (
+                {showAudioRecorder ? (
+                    <AudioRecorder
+                        onSendAudio={(audioUrl) => {
+                            sendMessage(id, audioUrl, 'audio');
+                            setShowAudioRecorder(false);
+                        }}
+                        onCancel={() => setShowAudioRecorder(false)}
+                    />
+                ) : (
+                    <form
+                        onSubmit={handleSend}
+                        className="glass-panel rounded-full p-1.5 flex items-center gap-2 shadow-2xl border border-white/10 bg-[#1a1a1f]/80 backdrop-blur-xl"
+                    >
+                        {isBlocked ? (
+                            <div className="w-full p-3 bg-red-900/10 rounded-full text-center flex items-center justify-center gap-2">
+                                <Ban size={14} className="text-red-400" />
+                                <p className="text-red-400 font-bold text-xs">Blocked</p>
                                 <button
                                     type="button"
-                                    onClick={handleSummon}
-                                    className="p-3 bg-yellow-400/10 text-yellow-400 rounded-full hover:bg-yellow-400/20 transition-all active:scale-90 hover:rotate-12"
-                                    title="Summon Soulbound"
+                                    onClick={() => unblockUser(id)}
+                                    className="text-xs underline text-white/50 hover:text-white ml-2"
                                 >
-                                    <Ghost size={20} className="drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" />
+                                    Unblock
                                 </button>
-                            )}
+                            </div>
+                        ) : (
+                            <>
+                                {isSoulbound && (
+                                    <button
+                                        type="button"
+                                        onClick={handleSummon}
+                                        className="p-3 bg-yellow-400/10 text-yellow-400 rounded-full hover:bg-yellow-400/20 transition-all active:scale-90 hover:rotate-12"
+                                        title="Summon Soulbound"
+                                    >
+                                        <Ghost size={20} className="drop-shadow-[0_0_5px_rgba(250,204,21,0.5)]" />
+                                    </button>
+                                )}
 
-                            <input
-                                type="text"
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                placeholder={isSoulbound ? "Whisper to your soulbound..." : `Message ${target.type === 'event' ? 'group' : target.name}...`}
-                                className="flex-1 bg-transparent border-none px-3 py-2 focus:outline-none text-sm placeholder:text-white/20 font-medium"
-                            />
+                                <input
+                                    type="text"
+                                    value={input}
+                                    onChange={(e) => setInput(e.target.value)}
+                                    placeholder={isSoulbound ? "Whisper to your soulbound..." : `Message ${target.type === 'event' ? 'group' : target.name}...`}
+                                    className="flex-1 bg-transparent border-none px-3 py-2 focus:outline-none text-sm placeholder:text-white/20 font-medium"
+                                />
 
-                            <button
-                                type="submit"
-                                disabled={!input.trim()}
-                                className="p-3 bg-[var(--ghost-primary)] rounded-full text-white shadow-lg hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                            >
-                                <Send size={18} fill="currentColor" />
-                            </button>
-                        </>
-                    )}
-                </form>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAudioRecorder(true)}
+                                    className="p-2.5 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-all active:scale-95"
+                                    title="Record Voice Note"
+                                >
+                                    <Mic size={18} />
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={!input.trim()}
+                                    className="p-3 bg-[var(--ghost-primary)] rounded-full text-white shadow-lg hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                >
+                                    <Send size={18} fill="currentColor" />
+                                </button>
+                            </>
+                        )}
+                    </form>
+                )}
             </div>
         </div>
     );

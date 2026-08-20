@@ -5,7 +5,7 @@ import { User, Check, X, Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function NotificationsPage() {
-    const { currentUser, events, nearbyUsers, approveRequest } = useStore();
+    const { currentUser, events, nearbyUsers, approveRequest, declineRequest } = useStore();
     const router = useRouter();
 
     if (!currentUser) return null;
@@ -76,9 +76,9 @@ export default function NotificationsPage() {
                                         <Check size={18} strokeWidth={3} />
                                     </button>
                                     <button
-                                        // For now, "decline" could just not approve (or we add a decline action later)
-                                        // For MVP, we might just leave it pending or implement decline
+                                        onClick={() => declineRequest(req.eventId, req.userId)}
                                         className="p-2 bg-red-500/20 text-red-400 rounded-full hover:bg-red-500/30 transition-colors"
+                                        title="Decline request"
                                     >
                                         <X size={18} strokeWidth={3} />
                                     </button>

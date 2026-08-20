@@ -1,6 +1,7 @@
 import "@/styles/globals.css";
 import Link from "next/link";
 import AuthListener from "@/components/AuthListener";
+import WebGPUPolyfill from "@/components/WebGPUPolyfill";
 import type { Metadata, Viewport } from "next";
 
 export const viewport: Viewport = {
@@ -28,6 +29,7 @@ export default function RootLayout({
                 className="bg-[#0a0a0c] text-white"
                 style={{ backgroundColor: "#0a0a0c" }}
             >
+                <WebGPUPolyfill />
                 <Link href="/map" className="fixed top-6 left-6 z-[10000] hidden md:block font-black text-2xl tracking-tighter hover:opacity-80 transition-opacity">
                     GHOSTLY
                 </Link>

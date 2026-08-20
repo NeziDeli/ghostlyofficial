@@ -1,0 +1,22 @@
+{
+    "name": "Ghostly - Social Map & AR Spirits",
+    "short_name": "Ghostly",
+    "description": "Real-time location social network with 3D Globe, Place Drops, and AR Spirits.",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#0a0a0c",
+    "theme_color": "#8a7cff",
+    "orientation": "portrait",
+    "icons": [
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

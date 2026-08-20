@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -14,7 +14,7 @@
     "framer-motion": "^12.31.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.330.0",
-    "next": "14.1.0",
+    "next": "^14.2.15",
     "react": "^18",
     "react-dom": "^18",
     "react-globe.gl": "^2.37.0",
@@ -29,7 +29,7 @@
     "@types/react-dom": "^18",
     "@types/three": "^0.182.0",
     "eslint": "^8",
-    "eslint-config-next": "14.1.0",
+    "eslint-config-next": "^14.2.15",
     "typescript": "^5"
   }
 }

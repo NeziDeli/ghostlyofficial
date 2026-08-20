@@ -1,13 +1,22 @@
 "use client";
 
 import { useStore } from "@/lib/store";
-import { MapPin, MessageSquare, UserPlus, Search } from "lucide-react";
+import { MapPin, MessageSquare, UserPlus, Search, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import StoryCircle from "@/components/StoryCircle";
+import CreateStoryModal from "@/components/CreateStoryModal";
+import StoryViewer from "@/components/StoryViewer";
+import { User } from "@/lib/types";
 
 export default function FeedPage() {
-    const { nearbyUsers, currentUser, connections, sendRequest, events } = useStore();
+    const { nearbyUsers, currentUser, connections, sendRequest, events, stories } = useStore();
     const [search, setSearch] = useState("");
+    const [showCreateStory, setShowCreateStory] = useState(false);
+    const [selectedStoryUser, setSelectedStoryUser] = useState<User | null>(null);
+
+    // Group stories by user
+    const usersWithStories = nearbyUsers.filter(user => stories.some(s => s.userId === user.id));
 
     // Filter users (Friends Only)
     // Unified Search & Filter Logic
@@ -36,6 +45,41 @@ export default function FeedPage() {
                 <h1 className="text-xl font-bold mb-3 is-sticky text-shadow-sm transition-all">
                     {search ? "Search Spirits" : "My Spirits"}
                 </h1>
+
+                {/* Stories Bar */}
+                <div className="flex items-center gap-3 overflow-x-auto pb-4 scrollbar-none mb-2">
+                    {/* Current User Add Story */}
+                    {currentUser && (
+                        <div className="flex flex-col items-center gap-1 min-w-[72px] shrink-0">
+                            <button
+                                onClick={() => setShowCreateStory(true)}
+                                className="relative w-16 h-16 rounded-full flex items-center justify-center border-2 border-dashed border-[var(--ghost-primary)] hover:scale-105 transition-all bg-[var(--ghost-surface)]"
+                            >
+                                <div
+                                    className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-sm"
+                                    style={{ backgroundColor: currentUser.avatar }}
+                                >
+                                    {currentUser.name[0]}
+                                </div>
+                                <div className="absolute bottom-0 right-0 w-5 h-5 bg-[var(--ghost-primary)] rounded-full flex items-center justify-center border-2 border-[var(--ghost-bg)] text-white shadow-md">
+                                    <Plus size={12} strokeWidth={3} />
+                                </div>
+                            </button>
+                            <span className="text-xs text-[var(--ghost-text-muted)] font-medium">Your Story</span>
+                        </div>
+                    )}
+
+                    {/* Other Users' Stories */}
+                    {usersWithStories.map(user => (
+                        <div key={user.id} className="shrink-0">
+                            <StoryCircle
+                                user={user}
+                                hasUnseen={true}
+                                onClick={() => setSelectedStoryUser(user)}
+                            />
+                        </div>
+                    ))}
+                </div>
 
                 <div className="relative hover-scale">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ghost-text-muted)]" size={18} />
@@ -126,6 +170,21 @@ export default function FeedPage() {
                     })
                 )}
             </div>
+
+            {/* Create Story Modal */}
+            {showCreateStory && (
+                <CreateStoryModal onClose={() => setShowCreateStory(false)} />
+            )}
+
+            {/* Story Viewer Modal */}
+            {selectedStoryUser && (
+                <StoryViewer
+                    stories={stories.filter(s => s.userId === selectedStoryUser.id)}
+                    user={selectedStoryUser}
+                    onClose={() => setSelectedStoryUser(null)}
+                    onComplete={() => setSelectedStoryUser(null)}
+                />
+            )}
         </div >
     );
 }

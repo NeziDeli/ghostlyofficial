@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { X, MapPin, Sparkles, Lock } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { X, MapPin, Sparkles, Lock, Image as ImageIcon, Upload } from "lucide-react";
 
 interface CreateEventModalProps {
     onClose: () => void;
@@ -10,15 +10,23 @@ interface CreateEventModalProps {
 }
 
 export default function CreateEventModal({ onClose, onSubmit, location, onTypeChange }: CreateEventModalProps) {
+    const getDefaultTime = () => {
+        const now = new Date();
+        now.setHours(now.getHours() + 1);
+        return now.toISOString().slice(0, 16);
+    };
+
     const [formData, setFormData] = useState({
         title: "",
         description: "",
-        time: "",
+        time: getDefaultTime(),
         type: "chill",
         isPrivate: false,
-        maxAttendees: ""
+        maxAttendees: "",
+        imageUrl: ""
     });
     const [address, setAddress] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Reverse Geocode
     useEffect(() => {
@@ -38,10 +46,24 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
         fetchAddress();
     }, [location]);
 
+    const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setFormData(prev => ({ ...prev, imageUrl: reader.result as string }));
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         onSubmit({
             ...formData,
+            title: formData.title.trim() || "Spirit Meetup",
+            description: formData.description.trim() || "Spontaneous gathering on the map.",
+            time: formData.time || getDefaultTime(),
             maxAttendees: formData.maxAttendees ? parseInt(formData.maxAttendees) : undefined
         });
     };
@@ -57,7 +79,14 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
 
     return (
         <div className="fixed inset-0 z-[2000] pointer-events-none flex flex-col justify-end md:justify-center md:items-end md:pb-8 md:pr-8">
-            {/* Backdrop for mobile focus? Optional. Let's keep it clean. */}
+            {/* Hidden File Input */}
+            <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageSelect}
+            />
 
             {/* Card Container */}
             <div className="w-full md:w-96 p-4 md:p-0 pointer-events-auto animate-slide-up-fade">
@@ -77,11 +106,35 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
                         <h2 className="text-lg font-bold text-white tracking-tight">New Place Drop</h2>
                     </div>
 
-                    <div className="mb-5">
+                    <div className="mb-4">
                         <span className="text-[10px] uppercase font-bold text-white/40 tracking-wider mb-1 block flex items-center gap-1.5">
                             <MapPin size={12} />
                             {address || `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`}
                         </span>
+                    </div>
+
+                    {/* Image Preview / Banner upload button */}
+                    <div className="mb-4">
+                        {formData.imageUrl ? (
+                            <div className="relative w-full h-28 rounded-xl overflow-hidden group border border-white/10">
+                                <img src={formData.imageUrl} alt="Banner" className="w-full h-full object-cover" />
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, imageUrl: "" })}
+                                    className="absolute top-2 right-2 p-1 bg-black/60 rounded-full text-white hover:bg-black"
+                                >
+                                    <X size={14} />
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-full py-2.5 px-3 bg-white/5 hover:bg-white/10 border border-dashed border-white/20 rounded-xl text-white/60 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                            >
+                                <ImageIcon size={16} /> Add Event Cover Photo
+                            </button>
+                        )}
                     </div>
 
                     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -90,7 +143,6 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
                             <label className="text-[10px] uppercase font-bold text-white/30 tracking-wider ml-1">Title</label>
                             <input
                                 type="text"
-                                required
                                 placeholder="Name your event..."
                                 autoFocus
                                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm font-bold placeholder:text-white/30 focus:outline-none focus:border-[var(--ghost-primary)] focus:bg-white/5 transition-all"
@@ -127,7 +179,6 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
                         <div className="space-y-1">
                             <label className="text-[10px] uppercase font-bold text-white/30 tracking-wider ml-1">Details</label>
                             <textarea
-                                required
                                 placeholder="What's happening?"
                                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-[var(--ghost-primary)] resize-none h-20 text-xs transition-all placeholder:text-white/30"
                                 value={formData.description}
@@ -139,7 +190,6 @@ export default function CreateEventModal({ onClose, onSubmit, location, onTypeCh
                         <div className="flex gap-3">
                             <input
                                 type="datetime-local"
-                                required
                                 min={`${new Date().toISOString().slice(0, 10)}T00:00`}
                                 className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-[var(--ghost-primary)] [color-scheme:dark]"
                                 value={formData.time}

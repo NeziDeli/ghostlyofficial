@@ -1,12 +1,15 @@
 "use client";
 
+import "@/components/WebGPUPolyfill";
 import { useEffect, useState, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useStore } from "@/lib/store";
 import { useRouter } from "next/navigation";
-import { Plus, Map as MapIcon, Users, MessageSquare, User, Menu } from "lucide-react";
+import { Plus, Map as MapIcon, Users, MessageSquare, User, Menu, Bell, Camera } from "lucide-react";
 import CreateEventModal from "./CreateEventModal";
 import EventDetailsModal from "./EventDetailsModal";
+import NotificationCenter from "./NotificationCenter";
+import ARView from "./ARView";
 import { Event } from "@/lib/types";
 import { MAJOR_CITIES } from "@/lib/cities";
 import { LANDMARKS } from "@/lib/places";
@@ -18,11 +21,13 @@ import * as THREE from 'three';
 const Globe = dynamic(() => import("react-globe.gl"), { ssr: false });
 
 export default function GlobeMap() {
-    const { currentUser, nearbyUsers, events, createEvent, joinEvent, leaveEvent, connections } = useStore();
+    const { currentUser, nearbyUsers, events, createEvent, joinEvent, leaveEvent, connections, requestGeoLocation, messages } = useStore();
     const router = useRouter();
     const globeEl = useRef<any>(null);
 
     const [showModal, setShowModal] = useState(false);
+    const [showNotifications, setShowNotifications] = useState(false);
+    const [showAR, setShowAR] = useState(false);
     const [newLocation, setNewLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [draftEventType, setDraftEventType] = useState<string>('chill');
     const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -33,20 +38,19 @@ export default function GlobeMap() {
 
         if (globeEl.current) {
             const globe = globeEl.current;
-            const scene = globe.scene();
-            const controls = globe.controls();
+            const scene = globe.scene ? globe.scene() : null;
+            const controls = globe.controls ? globe.controls() : null;
 
-            // Fix "Too to the right": Center the controls target
-            controls.target.set(0, 0, 0);
-
-            // Zoom Limits & Damping for "Easier Control"
-            controls.minDistance = 101; // Slightly higher floor to prevent clipping/sensitive behavior
-            controls.maxDistance = 600; // Relaxed max distance
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.1;
-            controls.zoomSpeed = 0.6; // Slower zoom for precision
-            controls.enablePan = false;
-            controls.autoRotate = false;
+            if (controls && controls.target) {
+                controls.target.set(0, 0, 0);
+                controls.minDistance = 101;
+                controls.maxDistance = 600;
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.1;
+                controls.zoomSpeed = 0.6;
+                controls.enablePan = false;
+                controls.autoRotate = false;
+            }
 
             // Approximate Sun Position
             const now = new Date();
@@ -90,12 +94,12 @@ export default function GlobeMap() {
                 r * Math.sin(phi) * Math.sin(theta)
             );
 
-            scene.add(sunLight);
-
-            // Strong Ambient Light
-            const ambientLight = new THREE.AmbientLight(0xffffff, 1.25);
-            ambientLight.name = "GlobalAmbient";
-            scene.add(ambientLight);
+            if (scene) {
+                scene.add(sunLight);
+                const ambientLight = new THREE.AmbientLight(0xffffff, 1.25);
+                ambientLight.name = "GlobalAmbient";
+                scene.add(ambientLight);
+            }
 
             // Set initial POV - Focus on Puerto Rico if not already set? 
             // Only set if this is first mount to avoid resetting user view on HMR?
@@ -130,7 +134,7 @@ export default function GlobeMap() {
 
 
         // Try immediately
-        if (globeEl.current) {
+        if (globeEl.current && globeEl.current.pointOfView) {
             globeEl.current.pointOfView({
                 lat: currentUser.location.lat,
                 lng: currentUser.location.lng,
@@ -144,7 +148,7 @@ export default function GlobeMap() {
                 return;
             }
 
-            if (globeEl.current) {
+            if (globeEl.current && globeEl.current.pointOfView) {
                 // Force view
                 globeEl.current.pointOfView({
                     lat: currentUser.location.lat,
@@ -167,13 +171,6 @@ export default function GlobeMap() {
     const [screenCoords, setScreenCoords] = useState<{ x: number, y: number } | null>(null);
 
     const handleGlobeClick = ({ lat, lng }: { lat: number; lng: number }, event: MouseEvent) => {
-        // Restriction: One event per user
-        const existingEvent = events.find(e => e.hostId === currentUser?.id);
-        if (existingEvent) {
-            alert("You are already hosting an event! Please delete it before starting a new one.");
-            return;
-        }
-
         setNewLocation({ lat, lng });
 
         // Auto-center the globe on the new pin
@@ -303,14 +300,14 @@ export default function GlobeMap() {
                 onGlobeClick={handleGlobeClick}
 
                 // Country Layers
-                polygonsData={countries.features.filter((d: any) => d.properties.ISO_A2 !== 'AQ')} // Exclude Antarctica for aesthetics
+                polygonsData={countries?.features ? countries.features.filter((d: any) => d?.properties?.ISO_A2 !== 'AQ') : []}
                 polygonAltitude={0.01}
-                polygonCapColor={() => 'rgba(0,0,0,0)'} // Invisible cap
-                polygonSideColor={() => 'rgba(0,0,0,0)'} // Invisible side
-                polygonStrokeColor={() => '#333'} // Subtle borders
+                polygonCapColor={() => 'rgba(0,0,0,0)'}
+                polygonSideColor={() => 'rgba(0,0,0,0)'}
+                polygonStrokeColor={() => '#333'}
                 polygonLabel={({ properties: d }: any) => `
                     <div style="background: rgba(0,0,0,0.85); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-family: sans-serif; backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2);">
-                        ${d.ADMIN}
+                        ${d?.ADMIN || d?.name || 'Country'}
                     </div>
                 `}
                 onPolygonHover={setHoverD}
@@ -427,7 +424,7 @@ export default function GlobeMap() {
                                                    ${['landmark', 'shopping', 'nature', 'historical'].includes(d.data.type) ? 'GROUP' : 'EVENT'}
                                                </span>
                                                <span style="font-size: 10px; color: #4ade80; display: flex; align-items: center; gap: 3px;">
-                                                   ● ${d.data.attendees.length || 0} active
+                                                   ● ${d.data?.attendees?.length || 0} active
                                                </span>
                                             </div>
                                         </div>
@@ -689,46 +686,96 @@ export default function GlobeMap() {
 
             {/* Floating Navigation Dock */}
             <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[5000] flex items-center gap-2 p-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 shadow-2xl animate-fade-in-down">
-                {[
-                    { href: "/feed", icon: Users, label: "Spirits" },
-                    { href: "/messages", icon: MessageSquare, label: "Chats" },
-                    { href: "/profile", icon: User, label: "Profile" }
-                ].map((item) => (
-                    <button
-                        key={item.label}
-                        onClick={() => router.push(item.href)}
-                        className="p-3 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-all hover:scale-105 active:scale-95 group relative"
-                    >
-                        <item.icon size={20} />
-                        <span className="sr-only">{item.label}</span>
-                        {/* Tooltip */}
-                        <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-black/80 px-2 py-1 rounded-md pointer-events-none whitespace-nowrap">
-                            {item.label}
-                        </span>
-                    </button>
-                ))}
+                {(() => {
+                    const unreadCount = Object.values(messages).flat().filter(
+                        msg => !msg.read && msg.senderId !== currentUser?.id
+                    ).length;
+
+                    return [
+                        { href: "/feed", icon: Users, label: "Spirits" },
+                        { href: "/messages", icon: MessageSquare, label: "Chats", badge: unreadCount },
+                        { href: "/profile", icon: User, label: "Profile" }
+                    ].map((item) => (
+                        <button
+                            key={item.label}
+                            onClick={() => router.push(item.href)}
+                            className="p-3 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-all hover:scale-105 active:scale-95 group relative"
+                        >
+                            <item.icon size={20} />
+                            {item.badge ? (
+                                <span className="absolute top-1 right-1 bg-purple-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center border border-black">
+                                    {item.badge > 9 ? '9+' : item.badge}
+                                </span>
+                            ) : null}
+                            <span className="sr-only">{item.label}</span>
+                            {/* Tooltip */}
+                            <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-black/80 px-2 py-1 rounded-md pointer-events-none whitespace-nowrap">
+                                {item.label}
+                            </span>
+                        </button>
+                    ));
+                })()}
+
+                {/* AR Scanner Button */}
+                <button
+                    onClick={() => setShowAR(true)}
+                    className="p-3 rounded-full hover:bg-white/10 text-purple-400 hover:text-purple-300 transition-all hover:scale-105 active:scale-95 group relative"
+                    title="Launch AR Scanner"
+                >
+                    <Camera size={20} />
+                    <span className="sr-only">AR Scanner</span>
+                    <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-black/80 px-2 py-1 rounded-md pointer-events-none whitespace-nowrap">
+                        AR View
+                    </span>
+                </button>
+
+                {/* Activity / Notification Feed Button */}
+                <button
+                    onClick={() => setShowNotifications(true)}
+                    className="p-3 rounded-full hover:bg-white/10 text-amber-400 hover:text-amber-300 transition-all hover:scale-105 active:scale-95 group relative"
+                    title="Activity Feed"
+                >
+                    <Bell size={20} />
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    <span className="sr-only">Notifications</span>
+                    <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-black/80 px-2 py-1 rounded-md pointer-events-none whitespace-nowrap">
+                        Feed
+                    </span>
+                </button>
             </div>
 
-            {/* Recenter Button */}
+            {/* Recenter / GPS Button */}
             <button
-                onClick={() => {
-                    if (currentUser && globeEl.current) {
+                onClick={async () => {
+                    const coords = await requestGeoLocation();
+                    const targetLat = coords?.lat || currentUser?.location.lat;
+                    const targetLng = coords?.lng || currentUser?.location.lng;
+
+                    if (targetLat && targetLng && globeEl.current) {
                         globeEl.current.pointOfView({
-                            lat: currentUser.location.lat,
-                            lng: currentUser.location.lng,
+                            lat: targetLat,
+                            lng: targetLng,
                             altitude: 0.2
                         }, 1000);
                     }
                 }}
                 className="absolute bottom-32 right-6 p-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full text-white hover:bg-white/20 transition-all active:scale-95 hover-scale z-[5000]"
-                title="Find Me"
+                title="Find My Real GPS Location"
             >
                 <div className="w-6 h-6 flex items-center justify-center">
-                    <div className="w-2 h-2 bg-white rounded-full relative">
-                        <div className="absolute inset-0 border-2 border-white rounded-full animate-ping opacity-75"></div>
+                    <div className="w-2.5 h-2.5 bg-emerald-400 rounded-full relative">
+                        <div className="absolute inset-0 border-2 border-emerald-400 rounded-full animate-ping opacity-75"></div>
                     </div>
                 </div>
             </button>
+
+            {showNotifications && (
+                <NotificationCenter onClose={() => setShowNotifications(false)} />
+            )}
+
+            {showAR && (
+                <ARView onClose={() => setShowAR(false)} />
+            )}
 
             {
                 showModal && newLocation && (

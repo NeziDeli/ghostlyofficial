@@ -87,7 +87,7 @@ export default function AuthListener() {
                     if (pathname === '/login' || pathname === '/signup') {
                         router.push('/map');
                     }
-                } else {
+                } else if (event === 'SIGNED_OUT') {
                     cleanSession();
                     if (pathname !== '/login' && pathname !== '/signup' && pathname !== '/') {
                         router.push('/');

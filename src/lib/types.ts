@@ -26,7 +26,7 @@ export interface Message {
     senderId: string;
     receiverId: string;
     content: string;
-    type?: 'text' | 'summon';
+    type?: 'text' | 'summon' | 'audio';
     timestamp: string;
     read: boolean;
 }
@@ -48,6 +48,7 @@ export interface Event {
     attendees: string[];
     pendingRequests: string[];
     city?: string;
+    imageUrl?: string;
 }
 
 export interface Story {
@@ -76,7 +77,7 @@ export interface AppState {
     toggleVisibility: () => void;
     sendRequest: (userId: string) => void;
     acceptRequest: (userId: string, tier?: 'normal' | 'soulbound') => void;
-    sendMessage: (receiverId: string, content: string, type?: 'text' | 'summon') => void;
+    sendMessage: (receiverId: string, content: string, type?: 'text' | 'summon' | 'audio') => void;
     createEvent: (event: any) => Promise<void>;
     deleteEvent: (eventId: string) => void;
     addStory: (story: Omit<Story, 'id' | 'userId' | 'timestamp'>) => void;

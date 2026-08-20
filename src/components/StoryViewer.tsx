@@ -81,15 +81,14 @@ export default function StoryViewer({ stories, user, initialStoryIndex = 0, onCl
                     onPointerUp={() => setIsPaused(false)}
                 >
                     {currentStory.imageUrl ? (
-                        <div className="relative w-full h-full">
-                            <Image
+                        <div className="relative w-full h-full flex items-center justify-center p-4">
+                            <img
                                 src={currentStory.imageUrl}
                                 alt="Story"
-                                fill
-                                className="object-contain"
+                                className="max-h-[75vh] max-w-full object-contain rounded-2xl shadow-2xl"
                             />
                             {currentStory.text && (
-                                <div className="absolute bottom-12 left-0 right-0 p-4 bg-black/50 backdrop-blur-sm text-white rounded-lg">
+                                <div className="absolute bottom-12 left-4 right-4 p-3 bg-black/70 backdrop-blur-md text-white rounded-xl text-sm font-semibold border border-white/10 z-20">
                                     {currentStory.text}
                                 </div>
                             )}

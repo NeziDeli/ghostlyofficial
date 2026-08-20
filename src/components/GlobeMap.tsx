@@ -716,19 +716,6 @@ export default function GlobeMap() {
                     ));
                 })()}
 
-                {/* AR Scanner Button */}
-                <button
-                    onClick={() => setShowAR(true)}
-                    className="p-3 rounded-full hover:bg-white/10 text-purple-400 hover:text-purple-300 transition-all hover:scale-105 active:scale-95 group relative"
-                    title="Launch AR Scanner"
-                >
-                    <Camera size={20} />
-                    <span className="sr-only">AR Scanner</span>
-                    <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-black/80 px-2 py-1 rounded-md pointer-events-none whitespace-nowrap">
-                        AR View
-                    </span>
-                </button>
-
                 {/* Activity / Notification Feed Button */}
                 <button
                     onClick={() => setShowNotifications(true)}
@@ -771,10 +758,6 @@ export default function GlobeMap() {
 
             {showNotifications && (
                 <NotificationCenter onClose={() => setShowNotifications(false)} />
-            )}
-
-            {showAR && (
-                <ARView onClose={() => setShowAR(false)} />
             )}
 
             {

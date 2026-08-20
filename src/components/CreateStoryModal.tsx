@@ -105,7 +105,7 @@ export default function CreateStoryModal({ onClose }: CreateStoryModalProps) {
                         <img
                             src={imageUrl}
                             alt="Story Preview"
-                            className="max-h-full max-w-full object-contain rounded-2xl shadow-2xl"
+                            className="max-h-[70vh] max-w-full object-contain rounded-2xl shadow-2xl"
                         />
                         <div className="absolute bottom-16 inset-x-6 z-10">
                             <input

@@ -29,10 +29,6 @@ export default function RootLayout({
                 className="bg-[#0a0a0c] text-white"
                 style={{ backgroundColor: "#0a0a0c" }}
             >
-                <WebGPUPolyfill />
-                <Link href="/map" className="fixed top-6 left-6 z-[10000] hidden md:block font-black text-2xl tracking-tighter hover:opacity-80 transition-opacity">
-                    GHOSTLY
-                </Link>
                 <main className="min-h-screen">
                     {children}
                 </main>

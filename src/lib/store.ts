@@ -181,26 +181,44 @@ export const useStore = create<Store>((set) => ({
     }),
 
     createEvent: async (eventData: any) => {
-        const { supabase } = await import('./supabase');
         const user = useStore.getState().currentUser;
         if (!user) return;
 
-        // Optimistic UI update could happen here, but we'll wait for realtime callback to keep it simple and robust
+        const newEvent: Event = {
+            id: `event-${Date.now()}`,
+            hostId: user.id,
+            title: eventData.title || "Spirit Meetup",
+            description: eventData.description || "Spontaneous gathering on the map.",
+            location: eventData.location,
+            time: 'Now',
+            type: eventData.type || 'chill',
+            isPrivate: !!eventData.isPrivate,
+            maxAttendees: eventData.maxAttendees,
+            attendees: [user.id],
+            pendingRequests: [],
+            imageUrl: eventData.imageUrl
+        };
 
-        const { error } = await supabase.from('events').insert([{
-            host_id: user.id,
-            title: eventData.title,
-            description: eventData.description,
-            type: eventData.type,
-            location: `POINT(${eventData.location.lng} ${eventData.location.lat})`,
-            start_time: new Date().toISOString(), // Simplified "Now"
-            is_private: eventData.isPrivate,
-            max_attendees: eventData.maxAttendees
-        }]);
+        // Add to local state immediately
+        set(state => ({
+            events: [newEvent, ...state.events]
+        }));
 
-        if (error) {
-            console.error("Failed to create event:", error);
-            alert(`Could not drop event: ${error.message}`);
+        // Try Supabase insert in background if available
+        try {
+            const { supabase } = await import('./supabase');
+            await supabase.from('events').insert([{
+                host_id: user.id,
+                title: eventData.title,
+                description: eventData.description,
+                type: eventData.type,
+                location: `POINT(${eventData.location.lng} ${eventData.location.lat})`,
+                start_time: new Date().toISOString(),
+                is_private: eventData.isPrivate,
+                max_attendees: eventData.maxAttendees
+            }]);
+        } catch (err) {
+            console.warn("Supabase insert skipped (running in demo mode):", err);
         }
     },
 

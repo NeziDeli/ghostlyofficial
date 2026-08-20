@@ -508,19 +508,23 @@ export default function GlobeMap() {
                                     pointer-events: auto;
                                     font-family: 'Inter', sans-serif;
                                     transition: all 0.2s ease;
-                                ">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 12px;">
+                                                                    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 12px;">
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 28px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));">${d.data.type === 'chill' ? '☕' :
-                                    d.data.type === 'party' ? '🎉' :
-                                        d.data.type === 'food' ? '🍔' :
-                                            d.data.type === 'study' ? '📚' :
-                                                d.data.type === 'sport' ? '⚽' :
+                                            ${d.data.imageUrl ? `
+                                                <img src="${d.data.imageUrl}" style="width: 40px; height: 40px; border-radius: 12px; object-fit: cover; border: 2px solid gold; box-shadow: 0 0 12px rgba(255,215,0,0.5);" />
+                                            ` : `
+                                                <span style="font-size: 28px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));">${
+                                                    d.data.type === 'chill' ? '☕' :
+                                                    d.data.type === 'party' ? '🎉' :
+                                                    d.data.type === 'food' ? '🍔' :
+                                                    d.data.type === 'study' ? '📚' :
+                                                    d.data.type === 'sport' ? '⚽' :
                                                     d.data.type === 'music' ? '🎵' :
-                                                        d.data.type === 'nature' ? '🏔️' :
-                                                            d.data.type === 'shopping' ? '🛍️' :
-                                                                d.data.type === 'historical' ? '🏛️' : '📍'
-                                }</span>
+                                                    d.data.type === 'nature' ? '🏔️' :
+                                                    d.data.type === 'shopping' ? '🛍️' :
+                                                    d.data.type === 'historical' ? '🏛️' : '📍'
+                                                }</span>
+                                            `}
                                             <div style="display: flex; flex-direction: column;">
                                                <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.5); font-weight: 700;">
                                                    ${['landmark', 'shopping', 'nature', 'historical'].includes(d.data.type) ? 'GROUP' : 'EVENT'}
@@ -597,7 +601,7 @@ export default function GlobeMap() {
                                 el.innerHTML = `
                                     <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translate(-50%, -50%); cursor: pointer; transition: transform 0.2s;">
                                         <div style="font-size: ${isServer ? '24px' : '14px'}; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));">
-                                            ${isServer ? '🌐' : isShopping ? '🛍️' : isNature ? '🏔️' : isHistorical ? '🏛️' : '📍'}
+                                            ${d.data.imageUrl ? `<img src="${d.data.imageUrl}" style="width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid gold;" />` : (isServer ? '🌐' : isShopping ? '🛍️' : isNature ? '🏔️' : isHistorical ? '🏛️' : '📍')}
                                         </div>
                                         <div style="
                                             color: ${isServer ? '#00ffff' : '#50fa7b'};
@@ -617,29 +621,44 @@ export default function GlobeMap() {
                                 el.onmouseleave = () => { el.style.transform = 'translate(-50%, -50%) scale(1)'; };
 
                             } else {
-                                // Standard Event Pill
+                                // Standard Event Pill (Replacing emoji with uploaded photo if available)
                                 el.innerHTML = `
                                     <div style="
                                         display: flex; flex-direction: column; align-items: center; justify-content: center;
-                                        color: white; background: rgba(0,0,0,0.8); padding: 6px; border-radius: 8px;
-                                        border: 1px solid ${d.color}; font-size: 10px; font-weight: bold;
+                                        color: white; background: rgba(0,0,0,0.85); padding: 6px; border-radius: 12px;
+                                        border: 1.5px solid ${d.data.imageUrl ? '#FFD700' : d.color}; font-size: 10px; font-weight: bold;
                                         transform: translate(-50%, -100%);
                                         cursor: pointer;
                                         pointer-events: auto;
                                         user-select: none;
-                                        min-width: 40px;
+                                        min-width: 44px;
+                                        box-shadow: 0 4px 15px rgba(0,0,0,0.6);
                                         transition: all 0.2s;
                                     ">
-                                        <span style="font-size: 24px; line-height: 1.2; filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));">${d.data.type === 'chill' ? '☕' :
-                                        d.data.type === 'party' ? '🎉' :
-                                            d.data.type === 'food' ? '🍔' :
+                                        ${d.data.imageUrl ? `
+                                            <img src="${d.data.imageUrl}" style="
+                                                width: 32px; height: 32px; 
+                                                border-radius: 50%; 
+                                                object-fit: cover; 
+                                                border: 2px solid gold; 
+                                                box-shadow: 0 0 8px rgba(255,215,0,0.5);
+                                                margin-bottom: 2px;
+                                            " />
+                                        ` : `
+                                            <span style="font-size: 24px; line-height: 1.2; filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));">${
+                                                d.data.type === 'chill' ? '☕' :
+                                                d.data.type === 'party' ? '🎉' :
+                                                d.data.type === 'food' ? '🍔' :
                                                 d.data.type === 'study' ? '📚' :
-                                                    d.data.type === 'sport' ? '⚽' :
-                                                        d.data.type === 'music' ? '🎵' : '📍'
-                                    }</span>
-                                        <span style="margin-top: 4px; text-shadow: 0 1px 2px black;">${d.data.title}</span>
+                                                d.data.type === 'sport' ? '⚽' :
+                                                d.data.type === 'music' ? '🎵' : '📍'
+                                            }</span>
+                                        `}
+                                        <span style="margin-top: 2px; text-shadow: 0 1px 2px black;">${d.data.title}</span>
                                     </div>
                                 `;
+                            }
+                        }                         `;
                             }
                         }
 
